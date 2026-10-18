@@ -1,20 +1,36 @@
-﻿// client.cpp : This file contains the 'main' function. Program execution begins and ends there.
-//
-
+﻿
+#include <cstdint>
 #include <iostream>
+#include <boost/asio.hpp>
+
+using boost::asio::ip::tcp; 
+
+#pragma pack(push,1)
+struct clientMessageHeader {
+    uint8_t clientID[16];
+    uint8_t version;
+    uint16_t code;
+    uint32_t payload_size;
+};
+#pragma pack(pop)
+
+#pragma pack(push,1)
+struct serverMessageHeader {
+    uint8_t version;
+    uint16_t code;
+    uint32_t payload_size;
+};
+#pragma pack(pop)
 
 int main()
 {
-    std::cout << "Hello World!\n";
+    char address[] = "127.0.0.1";
+    char port[] = "1369";
+    
+    boost::asio::io_context io_context;
+    tcp::socket s(io_context);
+    tcp::resolver resolver(io_context);
+    boost::asio::connect(s, resolver.resolve(address, port));
+
+
 }
-
-// Run program: Ctrl + F5 or Debug > Start Without Debugging menu
-// Debug program: F5 or Debug > Start Debugging menu
-
-// Tips for Getting Started: 
-//   1. Use the Solution Explorer window to add/manage files
-//   2. Use the Team Explorer window to connect to source control
-//   3. Use the Output window to see build output and other messages
-//   4. Use the Error List window to view errors
-//   5. Go to Project > Add New Item to create new code files, or Project > Add Existing Item to add existing code files to the project
-//   6. In the future, to open this project again, go to File > Open > Project and select the .sln file
