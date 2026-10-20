@@ -1,0 +1,11 @@
+{
+  "server": {
+    "ip": "127.0.0.1",
+    "port": 1369,
+    "client": "SvetaComputer"
+  },
+  "files": [
+    "c:\\test\\file1.txt",
+    "c:\\test\\file2.pdf"
+  ]
+}
