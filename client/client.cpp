@@ -4,33 +4,17 @@
 #include <boost/asio.hpp>
 #include <boost/property_tree/ptree.hpp>
 #include <boost/property_tree/json_parser.hpp>
-
+#include <filesystem>
+#include <fstream>
+#include<stdexcept>
+#include "protocol.h"
+#include "infoStructs.h"
 using boost::asio::ip::tcp; 
 
-struct transferInfo {
-    std::string serverIp;
-    int port;
-    std::string clientName;
-    std::vector<std::string> filesToTransfer;
-};
 
-#pragma pack(push,1)
-struct clientMessageHeader {
-    uint8_t clientID[16];
-    uint8_t version;
-    uint16_t code;
-    uint32_t payload_size;
-};
-#pragma pack(pop)
 
-#pragma pack(push,1)
-struct serverMessageHeader {
-    uint8_t version;
-    uint16_t code;
-    uint32_t payload_size;
-};
-#pragma pack(pop)
 
+/*reading JASON file to get transfer info, returns a struct called transferInfo*/
 transferInfo readJfile(const std::string& fileName) {
     transferInfo transferInfo1;
     boost::property_tree::ptree newTree;
@@ -50,24 +34,61 @@ transferInfo readJfile(const std::string& fileName) {
     }
 }
 
+/*check if the me.info file exsits*/
+bool isMeInfoExists() {
+    return std::filesystem::exists("me.info");
+}
+
+void cleanString(std::string& str) {
+    if (!str.empty() && str.back() == '\r') {
+        str.pop_back();
+    }
+}
+
+meInfo extractMeInfo() {
+    meInfo meInfo1;
+    std::string tempUUID;
+    std::ifstream file("me.info");
+    if (!file.is_open()) {
+        throw std::runtime_error("Error, couldn't open file me.info");
+    }
+    std::getline(file, meInfo1.userName);
+    cleanString(meInfo1.userName);
+    std::getline(file, tempUUID);
+    cleanString(tempUUID);
+    std::getline(file, meInfo1.privateKey);
+    cleanString(meInfo1.privateKey);
+    file.close();
+    for (size_t i = 0; i < 16; i++) {
+        std::string hexPair = tempUUID.substr(i * 2, 2);
+        meInfo1.userId[i] = static_cast<uint8_t>(std::stoul(hexPair, nullptr, 16));
+    }
+    return meInfo1;
+}
+
 int main()
 {
     transferInfo tInfo1 = readJfile("transfer.json");
-    std::cout << "Server IP: " << tInfo1.serverIp << std::endl;
+   /* std::cout << "Server IP: " << tInfo1.serverIp << std::endl;
     std::cout << "Port: " << tInfo1.port << std::endl;
     std::cout << "Client Name: " << tInfo1.clientName << std::endl;
 
     for (const auto& file : tInfo1.filesToTransfer) {
         std::cout << "File: " << file << std::endl;
+    }*/
+    
+    std::string address = tInfo1.serverIp ;
+    std::string port = std::to_string(tInfo1.port);
+    try {
+        boost::asio::io_context io_context;
+        tcp::socket s(io_context);
+        tcp::resolver resolver(io_context);
+        boost::asio::connect(s, resolver.resolve(address, port));
+        std::cout << "conection succesful on port" << tInfo1.port << std::endl;
     }
-
-    char address[] = "127.0.0.1";
-    char port[] = "1369";
-    
-    boost::asio::io_context io_context;
-    tcp::socket s(io_context);
-    tcp::resolver resolver(io_context);
-    boost::asio::connect(s, resolver.resolve(address, port));
-    
+    catch (const boost::system::system_error& e) {
+        std::cerr << "Error: " << e.code().message() << std::endl;
+ 
+    }
 
 }
