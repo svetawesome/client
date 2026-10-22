@@ -7,8 +7,10 @@
 #include <filesystem>
 #include <fstream>
 #include<stdexcept>
+#include<cstring>
 #include "protocol.h"
 #include "infoStructs.h"
+
 using boost::asio::ip::tcp; 
 
 
@@ -66,25 +68,39 @@ meInfo extractMeInfo() {
     return meInfo1;
 }
 
+void buildSignRequest(clientMessageHeader& hm, namePayload& msg, const transferInfo& tI){
+    std::memset(hm.clientID, 0, sizeof(hm.clientID));
+    hm.version = CLIENT_VERSION;
+    hm.code = SIGN_REQUEST;
+    hm.payload_size = sizeof(msg);
+    msg.name.fill('\0');
+    std::strncpy(msg.name.data(), tI.clientName.c_str(), msg.name.size() - 1);
+
+}
+
 int main()
 {
     transferInfo tInfo1 = readJfile("transfer.json");
-   /* std::cout << "Server IP: " << tInfo1.serverIp << std::endl;
-    std::cout << "Port: " << tInfo1.port << std::endl;
-    std::cout << "Client Name: " << tInfo1.clientName << std::endl;
-
-    for (const auto& file : tInfo1.filesToTransfer) {
-        std::cout << "File: " << file << std::endl;
-    }*/
-    
+ 
     std::string address = tInfo1.serverIp ;
     std::string port = std::to_string(tInfo1.port);
+    
+    clientMessageHeader hdrMsg1;
+    namePayload msg1;
+    if (!isMeInfoExists) {
+        buildSignRequest(hdrMsg1, msg1, tInfo1);
+    }
+
     try {
         boost::asio::io_context io_context;
         tcp::socket s(io_context);
         tcp::resolver resolver(io_context);
         boost::asio::connect(s, resolver.resolve(address, port));
         std::cout << "conection succesful on port" << tInfo1.port << std::endl;
+        boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+        boost::asio::write(s, boost::asio::buffer(&msg1, sizeof(msg1)));
+        serverMessageHeader srvrMsg;
+        boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
     }
     catch (const boost::system::system_error& e) {
         std::cerr << "Error: " << e.code().message() << std::endl;
