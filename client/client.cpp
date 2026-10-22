@@ -74,7 +74,7 @@ void buildSignRequest(clientMessageHeader& hm, namePayload& msg, const transferI
     hm.code = SIGN_REQUEST;
     hm.payload_size = sizeof(msg);
     msg.name.fill('\0');
-    std::strncpy(msg.name.data(), tI.clientName.c_str(), msg.name.size() - 1);
+    strncpy_s(msg.name.data(),msg.name.size(), tI.clientName.c_str(), msg.name.size() - 1);
 
 }
 
