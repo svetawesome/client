@@ -87,24 +87,38 @@ int main()
     
     clientMessageHeader hdrMsg1;
     namePayload msg1;
-    if (!isMeInfoExists) {
+    if (!isMeInfoExists()) {
         buildSignRequest(hdrMsg1, msg1, tInfo1);
-    }
+        /* }
+          else {
+              std::cout << "already signed" << std::endl;
+          }*/
 
-    try {
-        boost::asio::io_context io_context;
-        tcp::socket s(io_context);
-        tcp::resolver resolver(io_context);
-        boost::asio::connect(s, resolver.resolve(address, port));
-        std::cout << "conection succesful on port" << tInfo1.port << std::endl;
-        boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
-        boost::asio::write(s, boost::asio::buffer(&msg1, sizeof(msg1)));
-        serverMessageHeader srvrMsg;
-        boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
-    }
-    catch (const boost::system::system_error& e) {
-        std::cerr << "Error: " << e.code().message() << std::endl;
- 
-    }
+        try {
+            boost::asio::io_context io_context;
+            tcp::socket s(io_context);
+            tcp::resolver resolver(io_context);
+            boost::asio::connect(s, resolver.resolve(address, port));
+            std::cout << "conection succesful on port" << tInfo1.port << std::endl;
+            boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+            boost::asio::write(s, boost::asio::buffer(&msg1, sizeof(msg1)));
+            serverMessageHeader srvrMsg;
+            meInfo myInfo;
+            boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
+            if (srvrMsg.code == SIGN_SUCCESS) {
+                std::array<uint8_t, 16> clientID;
+                boost::asio::read(s, boost::asio::buffer(clientID));
+                myInfo.userId = clientID;
+                myInfo.userName = tInfo1.clientName;
+            }
+            else {
+                std::cout << "couldnt sign succesfuly" << std::endl;
+            }
 
+        }
+        catch (const boost::system::system_error& e) {
+            std::cerr << "Error: " << e.code().message() << std::endl;
+
+        }
+    }
 }
