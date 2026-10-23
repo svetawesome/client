@@ -90,6 +90,12 @@ std::string convertUUID(const std::array<uint8_t, 16>& UserID) {
     return ss.str();
 }
 
+std::string createRsaKeys(meInfo& myInfo) {
+    RSAPrivateWrapper newKey;
+    myInfo.privateKey = Base64Wrapper::encode(newKey.getPrivateKey());
+    return newKey.getPublicKey();
+}
+
 int main()
 {
     transferInfo tInfo1 = readJfile("transfer.json");

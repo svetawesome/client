@@ -3,7 +3,7 @@
 
 RSAPublicWrapper::RSAPublicWrapper(const char* key, unsigned int length)
 {
-	CryptoPP::StringSource ss(reinterpret_cast<const CryptoPP::byte*>(key), length, true);
+	CryptoPP::StringSource ss(reinterpret_cast<const unsigned char*>(key), length, true);
 	_publicKey.Load(ss);
 }
 
@@ -27,7 +27,7 @@ std::string RSAPublicWrapper::getPublicKey() const
 
 char* RSAPublicWrapper::getPublicKey(char* keyout, unsigned int length) const
 {
-	CryptoPP::ArraySink as(reinterpret_cast<CryptoPP::byte*>(keyout), length);
+	CryptoPP::ArraySink as(reinterpret_cast<unsigned char*>(keyout), length);
 	_publicKey.Save(as);
 	return keyout;
 }
@@ -44,7 +44,7 @@ std::string RSAPublicWrapper::encrypt(const char* plain, unsigned int length)
 {
 	std::string cipher;
 	CryptoPP::RSAES_OAEP_SHA_Encryptor e(_publicKey);
-	CryptoPP::StringSource ss(reinterpret_cast<const CryptoPP::byte*>(plain), length, true, new CryptoPP::PK_EncryptorFilter(_rng, e, new CryptoPP::StringSink(cipher)));
+	CryptoPP::StringSource ss(reinterpret_cast<const unsigned char*>(plain), length, true, new CryptoPP::PK_EncryptorFilter(_rng, e, new CryptoPP::StringSink(cipher)));
 	return cipher;
 }
 
@@ -57,7 +57,7 @@ RSAPrivateWrapper::RSAPrivateWrapper()
 
 RSAPrivateWrapper::RSAPrivateWrapper(const char* key, unsigned int length)
 {
-	CryptoPP::StringSource ss(reinterpret_cast<const CryptoPP::byte*>(key), length, true);
+	CryptoPP::StringSource ss(reinterpret_cast<const unsigned char*>(key), length, true);
 	_privateKey.Load(ss);
 }
 
@@ -81,7 +81,7 @@ std::string RSAPrivateWrapper::getPrivateKey() const
 
 char* RSAPrivateWrapper::getPrivateKey(char* keyout, unsigned int length) const
 {
-	CryptoPP::ArraySink as(reinterpret_cast<CryptoPP::byte*>(keyout), length);
+	CryptoPP::ArraySink as(reinterpret_cast<unsigned char*>(keyout), length);
 	_privateKey.Save(as);
 	return keyout;
 }
@@ -98,7 +98,7 @@ std::string RSAPrivateWrapper::getPublicKey() const
 char* RSAPrivateWrapper::getPublicKey(char* keyout, unsigned int length) const
 {
 	CryptoPP::RSAFunction publicKey(_privateKey);
-	CryptoPP::ArraySink as(reinterpret_cast<CryptoPP::byte*>(keyout), length);
+	CryptoPP::ArraySink as(reinterpret_cast<unsigned char*>(keyout), length);
 	publicKey.Save(as);
 	return keyout;
 }
@@ -115,6 +115,6 @@ std::string RSAPrivateWrapper::decrypt(const char* cipher, unsigned int length)
 {
 	std::string decrypted;
 	CryptoPP::RSAES_OAEP_SHA_Decryptor d(_privateKey);
-	CryptoPP::StringSource ss_cipher(reinterpret_cast<const CryptoPP::byte*>(cipher), length, true, new CryptoPP::PK_DecryptorFilter(_rng, d, new CryptoPP::StringSink(decrypted)));
+	CryptoPP::StringSource ss_cipher(reinterpret_cast<const unsigned char*>(cipher), length, true, new CryptoPP::PK_DecryptorFilter(_rng, d, new CryptoPP::StringSink(decrypted)));
 	return decrypted;
 }
