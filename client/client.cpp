@@ -8,6 +8,7 @@
 #include <fstream>
 #include<stdexcept>
 #include<cstring>
+#include<sstream>
 #include "protocol.h"
 #include "infoStructs.h"
 
@@ -78,6 +79,15 @@ void buildSignRequest(clientMessageHeader& hm, namePayload& msg, const transferI
 
 }
 
+std::string convertUUID(const std::array<uint8_t, 16>& UserID) {
+    std::stringstream ss;
+    for (uint8_t byte : UserID) {
+        ss << std::hex << std::setw(2) << std::setfill('0') << (int)byte;
+
+    }
+    return ss.str();
+}
+
 int main()
 {
     transferInfo tInfo1 = readJfile("transfer.json");
@@ -110,6 +120,7 @@ int main()
                 boost::asio::read(s, boost::asio::buffer(clientID));
                 myInfo.userId = clientID;
                 myInfo.userName = tInfo1.clientName;
+                std::cout << "sign success" << std::endl;
             }
             else {
                 std::cout << "couldnt sign succesfuly" << std::endl;

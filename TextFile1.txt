@@ -1,0 +1,10 @@
+   /* std::cout << "Server IP: " << tInfo1.serverIp << std::endl;
+    std::cout << "Port: " << tInfo1.port << std::endl;
+    std::cout << "Client Name: " << tInfo1.clientName << std::endl;
+
+    for (const auto& file : tInfo1.filesToTransfer) {
+        std::cout << "File: " << file << std::endl;
+    }*/
+
+
+
