@@ -9,6 +9,8 @@
 #include<stdexcept>
 #include<cstring>
 #include<sstream>
+#include "RSAWrapper.h"
+#include "Base64Wrapper.h"
 #include "protocol.h"
 #include "infoStructs.h"
 

@@ -7,8 +7,17 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "client", "client\client.vcx
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{4E588844-794E-41EF-B057-E5AD11E68D9D}"
 	ProjectSection(SolutionItems) = preProject
+		..\cryptopp_wrapper\cryptopp_wrapper\AESWrapper.cpp = ..\cryptopp_wrapper\cryptopp_wrapper\AESWrapper.cpp
+		..\cryptopp_wrapper\cryptopp_wrapper\AESWrapper.h = ..\cryptopp_wrapper\cryptopp_wrapper\AESWrapper.h
+		..\cryptopp_wrapper\cryptopp_wrapper\Base64Wrapper.cpp = ..\cryptopp_wrapper\cryptopp_wrapper\Base64Wrapper.cpp
+		..\cryptopp_wrapper\cryptopp_wrapper\Base64Wrapper.h = ..\cryptopp_wrapper\cryptopp_wrapper\Base64Wrapper.h
+		..\cryptopp_wrapper\cryptopp_wrapper\cryptopp_wrapper.vcxproj = ..\cryptopp_wrapper\cryptopp_wrapper\cryptopp_wrapper.vcxproj
+		..\cryptopp_wrapper\cryptopp_wrapper\cryptopp_wrapper.vcxproj.user = ..\cryptopp_wrapper\cryptopp_wrapper\cryptopp_wrapper.vcxproj.user
 		infoStructs.h = infoStructs.h
+		..\cryptopp_wrapper\cryptopp_wrapper\main.cpp = ..\cryptopp_wrapper\cryptopp_wrapper\main.cpp
 		protocol.h = protocol.h
+		..\cryptopp_wrapper\cryptopp_wrapper\RSAWrapper.cpp = ..\cryptopp_wrapper\cryptopp_wrapper\RSAWrapper.cpp
+		..\cryptopp_wrapper\cryptopp_wrapper\RSAWrapper.h = ..\cryptopp_wrapper\cryptopp_wrapper\RSAWrapper.h
 	EndProjectSection
 EndProject
 Global
