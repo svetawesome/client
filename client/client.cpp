@@ -108,7 +108,14 @@ void createMeInfoFile(meInfo& mi) {
     file.close();
 }
 
-
+void createPrivKeyFile(meInfo& mi) {
+    std::ofstream file("priv.key");
+    if (!file.is_open()) {
+        throw std::runtime_error("Error, couldn't create file priv.key");
+    }
+    file << mi.privateKey << std::endl;
+    file.close();
+}
 
 int main()
 {
