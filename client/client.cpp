@@ -96,6 +96,20 @@ std::string createRsaKeys(meInfo& myInfo) {
     return newKey.getPublicKey();
 }
 
+void createMeInfoFile(meInfo& mi) {
+    std::string userID = convertUUID(mi.userId);
+    std::ofstream file("me.info");
+    if (!file.is_open()) {
+        throw std::runtime_error("Error, couldn't create file me.info");
+    }
+    file << mi.userName << std::endl;
+    file << userID << std::endl;
+    file << mi.privateKey << std::endl;
+    file.close();
+}
+
+
+
 int main()
 {
     transferInfo tInfo1 = readJfile("transfer.json");
