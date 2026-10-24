@@ -186,9 +186,9 @@ int main()
                 createMessageHeader(hdrMsg1, SEND_PUBLIC_KEY);
                 RSAKeyPayload keyMsg;
                 setNamePayload(myInfo.userName, keyMsg.name);
-                strncpy_s(keyMsg.publicKey.data(), keyMsg.publicKey.size(), publicKey.c_str(), keyMsg.publicKey.size() - 1);
+                std::memcpy(keyMsg.publicKey.data(), publicKey.c_str(), keyMsg.publicKey.size());
                 boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
-                boost::asio::write(s, boost::asio::buffer(&keyMsg, sizeof(msg1)));
+                boost::asio::write(s, boost::asio::buffer(&keyMsg, sizeof(keyMsg)));
             }
             else {
                 std::cout << "couldnt sign succesfuly" << std::endl;
