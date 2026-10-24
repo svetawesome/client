@@ -70,14 +70,18 @@ meInfo extractMeInfo() {
     }
     return meInfo1;
 }
+/*set the name payload with ascii characters and null terminated, first parameter is the name from meInfo second parameter is the name payload*/
+void setNamePayload(const std::string& userName, std::array<char, 255>& name) {
+    name.fill('\0');
+    strncpy_s(name.data(), name.size(), userName.c_str(),name.size() - 1);
+}
 
 void buildSignRequest(clientMessageHeader& hm, namePayload& msg, const transferInfo& tI){
     std::memset(hm.clientID, 0, sizeof(hm.clientID));
     hm.version = CLIENT_VERSION;
     hm.code = SIGN_REQUEST;
     hm.payload_size = sizeof(msg);
-    msg.name.fill('\0');
-    strncpy_s(msg.name.data(),msg.name.size(), tI.clientName.c_str(), msg.name.size() - 1);
+    setNamePayload(tI.clientName, msg.name);
 
 }
 
@@ -96,7 +100,7 @@ std::string createRsaKeys(meInfo& myInfo) {
     return newKey.getPublicKey();
 }
 
-void createMeInfoFile(meInfo& mi) {
+void createMeInfoFile(const meInfo& mi) {
     std::string userID = convertUUID(mi.userId);
     std::ofstream file("me.info");
     if (!file.is_open()) {
@@ -108,7 +112,7 @@ void createMeInfoFile(meInfo& mi) {
     file.close();
 }
 
-void createPrivKeyFile(meInfo& mi) {
+void createPrivKeyFile(const meInfo& mi) {
     std::ofstream file("priv.key");
     if (!file.is_open()) {
         throw std::runtime_error("Error, couldn't create file priv.key");
@@ -116,6 +120,31 @@ void createPrivKeyFile(meInfo& mi) {
     file << mi.privateKey << std::endl;
     file.close();
 }
+void updateClientId(clientMessageHeader& msg, const meInfo& mi) {
+    std::memcpy(msg.clientID, mi.userId.data(), sizeof(msg.clientID));
+}
+
+void createMessageHeader(clientMessageHeader& msg, uint16_t code) {
+    msg.code = code;
+    switch (code) {
+    case SIGN_REQUEST:
+        msg.payload_size = sizeof(namePayload);
+        break;
+    case SEND_PUBLIC_KEY:
+        msg.payload_size = sizeof(RSAKeyPayload);
+        break;
+    case CRC_OK:
+    case CRC_NOT_OK_RESEND:
+    case CRC_NOT_OK_BAIL:
+        msg.payload_size = sizeof(namePayload);
+        break;
+    default:
+        throw std::invalid_argument("Unknown request code");
+    
+    }
+
+}
+
 
 int main()
 {
@@ -150,6 +179,16 @@ int main()
                 myInfo.userId = clientID;
                 myInfo.userName = tInfo1.clientName;
                 std::cout << "sign success" << std::endl;
+                std::string publicKey = createRsaKeys(myInfo);
+                createMeInfoFile(myInfo);
+                createPrivKeyFile(myInfo);
+                updateClientId(hdrMsg1, myInfo);
+                createMessageHeader(hdrMsg1, SEND_PUBLIC_KEY);
+                RSAKeyPayload keyMsg;
+                setNamePayload(myInfo.userName, keyMsg.name);
+                strncpy_s(keyMsg.publicKey.data(), keyMsg.publicKey.size(), publicKey.c_str(), keyMsg.publicKey.size() - 1);
+                boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+                boost::asio::write(s, boost::asio::buffer(&keyMsg, sizeof(msg1)));
             }
             else {
                 std::cout << "couldnt sign succesfuly" << std::endl;

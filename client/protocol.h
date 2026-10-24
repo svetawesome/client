@@ -43,3 +43,10 @@ struct namePayload {
     std::array<char, 255> name;
 };
 #pragma pack(pop)
+
+#pragma pack(push,1)
+struct RSAKeyPayload {
+    std::array<char, 255> name;
+    std::array<char, 160> publicKey;
+};
+#pragma pack(pop)
