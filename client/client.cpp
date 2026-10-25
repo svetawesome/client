@@ -9,6 +9,7 @@
 #include<stdexcept>
 #include<cstring>
 #include<sstream>
+#include<cstdio>
 #include "RSAWrapper.h"
 #include "Base64Wrapper.h"
 #include "protocol.h"
@@ -212,15 +213,24 @@ int main()
 		serverMessageHeader srvrMsg;
 		meInfo myInfo;
 		if (!isMeInfoExists()) {
+			std::cout << "[SIGN_UP] me.info not found. Sending Registration Request (Code 825)..." << std::endl;
 			srvrMsg = registerNewClient(s, tInfo1,myInfo);
 		}
 		else {
 			std::cout << "file Me.info exists sending request to reconnect" << std::endl;
 			myInfo = extractMeInfo();
 			srvrMsg = reconnectClient(s, tInfo1, myInfo);
+			if (srvrMsg.code == RECONNECT_NOT_APPROVE)
+			{ 
+				std::cout << "[RECONNECT] Reconnect DENIED (Code 1606). Switching to Registration mode..." << std::endl;
+				std::remove("me.info");
+				std::remove("priv.key");
+				srvrMsg = registerNewClient(s, tInfo1, myInfo); 
+			}
 		}
 		std::string aesKey;
 		if (srvrMsg.code == RCVD_PUBKEY_SENT_AES || srvrMsg.code == RECONNECT_APPROVE) {
+			std::cout << "[SUCCESS] Approved! Received encrypted AES key. Decrypting..." << std::endl;
 			std::vector<uint8_t> payloadBuffer;
 			payloadBuffer.resize(srvrMsg.payload_size);
 			boost::asio::read(s, boost::asio::buffer(payloadBuffer));
@@ -228,11 +238,14 @@ int main()
 			RSAPrivateWrapper rsaDecryptor(myInfo.privateKey);
 			aesKey = rsaDecryptor.decrypt(encryptedAes);
 		}
+		else if (srvrMsg.code != RCVD_PUBKEY_SENT_AES && srvrMsg.code != RECONNECT_APPROVE) {
+			std::cout << "server responded with an error" << std::endl;
+		}
 
 	}
 	catch (const boost::system::system_error& e) {
 		std::cerr << "Error: " << e.code().message() << std::endl;
 
 	}
-
+	return 0;
 }
