@@ -145,6 +145,36 @@ void createMessageHeader(clientMessageHeader& msg, uint16_t code) {
 
 }
 
+serverMessageHeader registerNewClient(tcp::socket& s, const transferInfo& tI) {
+    clientMessageHeader hdrMsg1;
+    namePayload msg1;
+    buildSignRequest(hdrMsg1, msg1, tI);
+    boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+    boost::asio::write(s, boost::asio::buffer(&msg1, sizeof(msg1)));
+    serverMessageHeader srvrMsg;
+    meInfo myInfo;
+    boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
+    if (srvrMsg.code != SIGN_SUCCESS) {
+        return srvrMsg;
+    }
+    std::array<uint8_t, 16> clientID;
+    boost::asio::read(s, boost::asio::buffer(clientID));
+    myInfo.userId = clientID;
+    myInfo.userName = tI.clientName;
+    std::cout << "sign success" << std::endl;
+    std::string publicKey = createRsaKeys(myInfo);
+    createMeInfoFile(myInfo);
+    createPrivKeyFile(myInfo);
+    updateClientId(hdrMsg1, myInfo);
+    createMessageHeader(hdrMsg1, SEND_PUBLIC_KEY);
+    RSAKeyPayload keyMsg;
+    setNamePayload(myInfo.userName, keyMsg.name);
+    std::memcpy(keyMsg.publicKey.data(), publicKey.c_str(), keyMsg.publicKey.size());
+    boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+    boost::asio::write(s, boost::asio::buffer(&keyMsg, sizeof(keyMsg)));
+    boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
+    return srvrMsg;
+}
 
 int main()
 {
@@ -189,6 +219,7 @@ int main()
                 std::memcpy(keyMsg.publicKey.data(), publicKey.c_str(), keyMsg.publicKey.size());
                 boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
                 boost::asio::write(s, boost::asio::buffer(&keyMsg, sizeof(keyMsg)));
+                boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
             }
             else {
                 std::cout << "couldnt sign succesfuly" << std::endl;
