@@ -134,7 +134,7 @@ void updateClientId(clientMessageHeader& msg, const meInfo& mi) {
 void createMessageHeader(clientMessageHeader& msg, uint16_t code) {
 	msg.code = code;
 	switch (code) {
-	case SIGN_REQUEST:
+	case RECONNECT_REQUEST:
 		msg.payload_size = sizeof(namePayload);
 		break;
 	case SEND_PUBLIC_KEY:
@@ -152,14 +152,13 @@ void createMessageHeader(clientMessageHeader& msg, uint16_t code) {
 
 }
 
-serverMessageHeader registerNewClient(tcp::socket& s, const transferInfo& tI) {
+serverMessageHeader registerNewClient(tcp::socket& s, const transferInfo& tI,meInfo& myInfo) {
 	clientMessageHeader hdrMsg1;
 	namePayload msg1;
 	buildSignRequest(hdrMsg1, msg1, tI);
 	boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
 	boost::asio::write(s, boost::asio::buffer(&msg1, sizeof(msg1)));
 	serverMessageHeader srvrMsg;
-	meInfo myInfo;
 	boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
 	if (srvrMsg.code != SIGN_SUCCESS) {
 		return srvrMsg;
@@ -183,6 +182,20 @@ serverMessageHeader registerNewClient(tcp::socket& s, const transferInfo& tI) {
 	return srvrMsg;
 }
 
+serverMessageHeader reconnectClient(tcp::socket& s, const transferInfo& tI,const meInfo& myInfo) {
+	clientMessageHeader hdrMsg1;
+	namePayload msg1;
+	createMessageHeader(hdrMsg1, RECONNECT_REQUEST);
+	updateClientId(hdrMsg1, myInfo);
+	setNamePayload(tI.clientName, msg1.name);
+	boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+	boost::asio::write(s, boost::asio::buffer(&msg1, sizeof(msg1)));
+	serverMessageHeader srvrMsg;
+	boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
+	return srvrMsg;
+
+}
+
 int main()
 {
 	transferInfo tInfo1 = readJfile("transfer.json");
@@ -199,21 +212,21 @@ int main()
 		serverMessageHeader srvrMsg;
 		meInfo myInfo;
 		if (!isMeInfoExists()) {
-			srvrMsg = registerNewClient(s, tInfo1);
-			if (srvrMsg.code )
+			srvrMsg = registerNewClient(s, tInfo1,myInfo);
 		}
 		else {
 			std::cout << "file Me.info exists sending request to reconnect" << std::endl;
+			myInfo = extractMeInfo();
+			srvrMsg = reconnectClient(s, tInfo1, myInfo);
 		}
 		std::string aesKey;
-		if (srvrMsg.code == RCVD_PUBKEY_SENT_AES) {
+		if (srvrMsg.code == RCVD_PUBKEY_SENT_AES || srvrMsg.code == RECONNECT_APPROVE) {
 			std::vector<uint8_t> payloadBuffer;
 			payloadBuffer.resize(srvrMsg.payload_size);
 			boost::asio::read(s, boost::asio::buffer(payloadBuffer));
 			std::string encryptedAes(payloadBuffer.begin() + 16, payloadBuffer.end());
-			myInfo = extractMeInfo();
 			RSAPrivateWrapper rsaDecryptor(myInfo.privateKey);
-			std::string decryptedAes = rsaDecryptor.decrypt(encryptedAes);
+			aesKey = rsaDecryptor.decrypt(encryptedAes);
 		}
 
 	}
