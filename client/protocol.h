@@ -50,3 +50,19 @@ struct RSAKeyPayload {
     std::array<char, 160> publicKey;
 };
 #pragma pack(pop)
+
+#pragma pack(push,1)
+struct fileNamePayload {
+    uint32_t contentSize;
+    uint32_t originFileSize;
+    uint16_t currentPacket;
+    uint16_t totalPacket;
+    std::array<char, 255> fileName;
+};
+#pragma pack(pop)
+
+#pragma pack(push,1)
+struct crcPayload {
+    std::array<char, 255> fileName;
+};
+#pragma pack(pop)

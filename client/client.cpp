@@ -67,9 +67,11 @@ meInfo extractMeInfo() {
 	if (!f.is_open()) {
 		throw std::runtime_error("Error, couldn't open file priv.key");
 	}
-	std::getline(f, meInfo1.privateKey);
-	cleanString(meInfo1.privateKey);
+	std::string stringFromFile((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+	stringFromFile.erase(stringFromFile.find_last_not_of(" \n\r\t") + 1);
+	stringFromFile.erase(0, stringFromFile.find_first_not_of(" \n\r\t"));
 	f.close();
+	meInfo1.privateKey = Base64Wrapper::decode(stringFromFile);
 	for (size_t i = 0; i < 16; i++) {
 		std::string hexPair = tempUUID.substr(i * 2, 2);
 		meInfo1.userId[i] = static_cast<uint8_t>(std::stoul(hexPair, nullptr, 16));
@@ -104,28 +106,30 @@ std::string convertUUID(const std::array<uint8_t, 16>& UserID) {
 
 std::string createRsaKeys(meInfo& myInfo) {
 	RSAPrivateWrapper newKey;
-	myInfo.privateKey = Base64Wrapper::encode(newKey.getPrivateKey());
+	myInfo.privateKey = newKey.getPrivateKey();
 	return newKey.getPublicKey();
 }
 
 void createMeInfoFile(const meInfo& mi) {
 	std::string userID = convertUUID(mi.userId);
+	std::string encodedKey = Base64Wrapper::encode(mi.privateKey);
 	std::ofstream file("me.info");
 	if (!file.is_open()) {
 		throw std::runtime_error("Error, couldn't create file me.info");
 	}
 	file << mi.userName << std::endl;
 	file << userID << std::endl;
-	file << mi.privateKey << std::endl;
+	file << encodedKey << std::endl;
 	file.close();
 }
 
 void createPrivKeyFile(const meInfo& mi) {
+	std::string encodedKey = Base64Wrapper::encode(mi.privateKey);
 	std::ofstream file("priv.key");
 	if (!file.is_open()) {
 		throw std::runtime_error("Error, couldn't create file priv.key");
 	}
-	file << mi.privateKey << std::endl;
+	file << encodedKey << std::endl;
 	file.close();
 }
 void updateClientId(clientMessageHeader& msg, const meInfo& mi) {
@@ -144,7 +148,7 @@ void createMessageHeader(clientMessageHeader& msg, uint16_t code) {
 	case CRC_OK:
 	case CRC_NOT_OK_RESEND:
 	case CRC_NOT_OK_BAIL:
-		msg.payload_size = sizeof(namePayload);
+		msg.payload_size = sizeof(crcPayload);
 		break;
 	default:
 		throw std::invalid_argument("Unknown request code");
@@ -225,6 +229,8 @@ int main()
 				std::cout << "[RECONNECT] Reconnect DENIED (Code 1606). Switching to Registration mode..." << std::endl;
 				std::remove("me.info");
 				std::remove("priv.key");
+				std::vector<uint8_t> trashBuffer(srvrMsg.payload_size);
+				boost::asio::read(s, boost::asio::buffer(trashBuffer));
 				srvrMsg = registerNewClient(s, tInfo1, myInfo); 
 			}
 		}
@@ -234,9 +240,18 @@ int main()
 			std::vector<uint8_t> payloadBuffer;
 			payloadBuffer.resize(srvrMsg.payload_size);
 			boost::asio::read(s, boost::asio::buffer(payloadBuffer));
-			std::string encryptedAes(payloadBuffer.begin() + 16, payloadBuffer.end());
-			RSAPrivateWrapper rsaDecryptor(myInfo.privateKey);
-			aesKey = rsaDecryptor.decrypt(encryptedAes);
+			try {
+				std::string encryptedAes(payloadBuffer.begin() + 16, payloadBuffer.end());
+				RSAPrivateWrapper rsaDecryptor(myInfo.privateKey);
+				aesKey = rsaDecryptor.decrypt(encryptedAes);
+				std::cout << "[SUCCESS] AES Key decrypted successfully!" << std::endl;
+			}
+			catch (const std::exception& e) {
+				std::cout << "\n[CRYPTO++ ERROR] Decryption failed: " << e.what() << "\n" << std::endl;
+			}
+			catch (...) {
+				std::cout << "\n[GENERAL ERROR] Unknown exception caught during decryption.\n" << std::endl;
+			}
 		}
 		else if (srvrMsg.code != RCVD_PUBKEY_SENT_AES && srvrMsg.code != RECONNECT_APPROVE) {
 			std::cout << "server responded with an error" << std::endl;
