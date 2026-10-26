@@ -52,7 +52,7 @@ struct RSAKeyPayload {
 #pragma pack(pop)
 
 #pragma pack(push,1)
-struct fileNamePayload {
+struct filePayload {
     uint32_t contentSize;
     uint32_t originFileSize;
     uint16_t currentPacket;
@@ -64,5 +64,14 @@ struct fileNamePayload {
 #pragma pack(push,1)
 struct crcPayload {
     std::array<char, 255> fileName;
+};
+#pragma pack(pop)
+
+#pragma pack(push,1)
+struct srvrAnswerForFileSend {
+    uint8_t clientID[16];
+    uint32_t contentSize;
+    std::array<char, 255> fileName;
+    uint32_t crc;
 };
 #pragma pack(pop)

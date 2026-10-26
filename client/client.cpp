@@ -140,6 +140,7 @@ void updateClientId(clientMessageHeader& msg, const meInfo& mi) {
 }
 
 void createMessageHeader(clientMessageHeader& msg, uint16_t code) {
+	msg.version = CLIENT_VERSION;
 	msg.code = code;
 	switch (code) {
 	case RECONNECT_REQUEST:
@@ -227,6 +228,9 @@ fileDetails getFileDetails(std::string fname) {
 	fileDetails fD{};
 	if (std::filesystem::exists(fname)) {
 		std::filesystem::path fpath = fname;
+		std::string fileNameStr = fpath.filename().string();
+		fD.fileName.fill('\0');
+		std::memcpy(fD.fileName.data(), fileNameStr.c_str(), std::min(fileNameStr.size(), fD.fileName.size() - 1));
 		std::ifstream f1(fname.c_str(), std::ios::binary);
 		size_t size = std::filesystem::file_size(fpath);
 		fD.origFileSize = static_cast<uint32_t>(size);
@@ -240,6 +244,45 @@ fileDetails getFileDetails(std::string fname) {
 		std::cerr << "Cannot open input file " << fname << std::endl;
 		return fD;
 	}
+}
+
+std::vector<char> buildFilePayload(const fileDetails& fD,std::string& encData ) {
+	filePayload fp;
+	fp.contentSize = encData.size();
+	fp.originFileSize = fD.origFileSize;
+	fp.currentPacket = 1;
+	fp.totalPacket = 1;
+	fp.fileName = fD.fileName;
+	std::vector<char> fullPayload;
+	fullPayload.resize(sizeof(fp) + encData.size());
+	std::memcpy(fullPayload.data(), &fp,sizeof(fp));
+	std::memcpy(fullPayload.data() + sizeof(fp), encData.data(), encData.size());
+	return fullPayload;
+
+}
+
+void createFileSendHeader(clientMessageHeader& hd,meInfo& mI, uint32_t contentSize) {
+	hd.version = CLIENT_VERSION;
+	updateClientId(hd, mI);
+	hd.code = FILE_SEND;
+	hd.payload_size = contentSize;
+}
+
+serverMessageHeader sendFile(tcp::socket& s,meInfo& mI,std::string& encData, const fileDetails& fD)
+{
+	clientMessageHeader hdrMsg1;
+	std::vector<char> fullPayload = buildFilePayload(fD, encData);
+	createFileSendHeader(hdrMsg1, mI , fullPayload.size());
+	boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+	boost::asio::write(s, boost::asio::buffer(fullPayload));
+	serverMessageHeader srvrMsg;
+	boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
+	return srvrMsg;
+}
+
+void sendCrcAnswer(tcp::socket& s, meInfo& mI,uint16_t code, const std::array<char,255>& fileName)
+{
+
 }
 
 int main()
@@ -301,6 +344,9 @@ int main()
 		for (const auto& filePath : tInfo1.filesToTransfer) {
 			fileDetails fileData = getFileDetails(filePath);
 			std::string encryptedData = aes.encrypt(fileData.binarFile.data(), fileData.origFileSize);
+			srvrMsg = sendFile(s, myInfo, encryptedData, fileData);
+			std::cout << "[FILE_SEND] sent: " << filePath << std::endl;
+			
 		}
 
 	}
