@@ -140,6 +140,7 @@
   <ItemGroup>
     <ClInclude Include="AESWrapper.h" />
     <ClInclude Include="Base64Wrapper.h" />
+    <ClInclude Include="crcTable.h" />
     <ClInclude Include="infoStructs.h" />
     <ClInclude Include="protocol.h" />
     <ClInclude Include="RSAWrapper.h" />

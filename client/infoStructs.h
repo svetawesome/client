@@ -1,5 +1,6 @@
 #include <string>
 #include <cstdint>
+#include <vector>
 #pragma once
 
 struct transferInfo {
@@ -13,4 +14,10 @@ struct meInfo {
     std::string userName;
     std::array<uint8_t,16> userId;
     std::string privateKey;
+};
+
+struct fileDetails {
+    uint32_t crc;
+    uint32_t origFileSize;
+    std::vector<char> binarFile;
 };

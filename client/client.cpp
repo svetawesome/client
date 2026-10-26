@@ -12,8 +12,10 @@
 #include<cstdio>
 #include "RSAWrapper.h"
 #include "Base64Wrapper.h"
+#include "AESWrapper.h"
 #include "protocol.h"
 #include "infoStructs.h"
+#include "crcTable.h"
 
 using boost::asio::ip::tcp;
 
@@ -80,7 +82,8 @@ meInfo extractMeInfo() {
 }
 
 
-/*set the name payload with ascii characters and null terminated, first parameter is the name from meInfo second parameter is the name payload*/
+/*set the name payload with ascii characters and null terminated, 
+first parameter is the name from meInfo second parameter is the name payload*/
 void setNamePayload(const std::string& userName, std::array<char, 255>& name) {
 	name.fill('\0');
 	strncpy_s(name.data(), name.size(), userName.c_str(), name.size() - 1);
@@ -201,6 +204,44 @@ serverMessageHeader reconnectClient(tcp::socket& s, const transferInfo& tI,const
 
 }
 
+unsigned long memcrc(char* b, size_t n) {
+	unsigned int v = 0, c = 0;
+	unsigned long s = 0;
+	unsigned int tabidx;
+
+	for (int i = 0; i < n; i++) {
+		tabidx = (s >> 24) ^ (unsigned char)b[i];
+		s = UNSIGNED((s << 8)) ^ crctab[0][tabidx];
+	}
+
+	while (n) {
+		c = n & 0377;
+		n = n >> 8;
+		s = UNSIGNED(s << 8) ^ crctab[0][(s >> 24) ^ c];
+	}
+	return (unsigned long)UNSIGNED(~s);
+
+}
+
+fileDetails getFileDetails(std::string fname) {
+	fileDetails fD{};
+	if (std::filesystem::exists(fname)) {
+		std::filesystem::path fpath = fname;
+		std::ifstream f1(fname.c_str(), std::ios::binary);
+		size_t size = std::filesystem::file_size(fpath);
+		fD.origFileSize = static_cast<uint32_t>(size);
+		fD.binarFile.resize(size);
+		f1.seekg(0, std::ios::beg);
+		f1.read(fD.binarFile.data(), size);
+		fD.crc = memcrc(fD.binarFile.data(), size);
+		return fD;
+	}
+	else {
+		std::cerr << "Cannot open input file " << fname << std::endl;
+		return fD;
+	}
+}
+
 int main()
 {
 	transferInfo tInfo1 = readJfile("transfer.json");
@@ -255,6 +296,11 @@ int main()
 		}
 		else if (srvrMsg.code != RCVD_PUBKEY_SENT_AES && srvrMsg.code != RECONNECT_APPROVE) {
 			std::cout << "server responded with an error" << std::endl;
+		}
+		AESWrapper aes((unsigned char*)aesKey.data(), AESWrapper::DEFAULT_KEYLENGTH);
+		for (const auto& filePath : tInfo1.filesToTransfer) {
+			fileDetails fileData = getFileDetails(filePath);
+			std::string encryptedData = aes.encrypt(fileData.binarFile.data(), fileData.origFileSize);
 		}
 
 	}
