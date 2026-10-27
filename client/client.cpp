@@ -280,9 +280,18 @@ serverMessageHeader sendFile(tcp::socket& s,meInfo& mI,std::string& encData, con
 	return srvrMsg;
 }
 
-void sendCrcAnswer(tcp::socket& s, meInfo& mI,uint16_t code, const std::array<char,255>& fileName)
+serverMessageHeader sendCrcAnswer(tcp::socket& s, meInfo& mI,uint16_t code, const std::array<char,255>& fileName)
 {
-
+	clientMessageHeader hdrMsg1;
+	crcPayload cp;
+	createMessageHeader(hdrMsg1, code);
+	updateClientId(hdrMsg1, mI);
+	cp.fileName = fileName;
+	boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+	boost::asio::write(s, boost::asio::buffer(&cp, sizeof(cp)));
+	serverMessageHeader srvrMsg;
+	boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
+	return srvrMsg;
 }
 
 int main()
