@@ -289,7 +289,10 @@ serverMessageHeader sendCrcAnswer(tcp::socket& s, meInfo& mI,uint16_t code, cons
 	cp.fileName = fileName;
 	boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
 	boost::asio::write(s, boost::asio::buffer(&cp, sizeof(cp)));
-	serverMessageHeader srvrMsg;
+	serverMessageHeader srvrMsg{};
+	if (code == CRC_NOT_OK_RESEND) {
+		return srvrMsg;
+	}
 	boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
 	return srvrMsg;
 }
@@ -355,7 +358,43 @@ int main()
 			std::string encryptedData = aes.encrypt(fileData.binarFile.data(), fileData.origFileSize);
 			srvrMsg = sendFile(s, myInfo, encryptedData, fileData);
 			std::cout << "[FILE_SEND] sent: " << filePath << std::endl;
-			
+			if (srvrMsg.code == FILE_RECEIVED) {
+				srvrAnswerForFileSend sAns;
+				boost::asio::read(s, boost::asio::buffer(&sAns, sizeof(sAns)));
+				if (sAns.crc == fileData.crc) {
+					srvrMsg = sendCrcAnswer(s, myInfo, CRC_OK, fileData.fileName);
+					std::vector<uint8_t> trashBuffer(srvrMsg.payload_size);
+					boost::asio::read(s, boost::asio::buffer(trashBuffer));
+				}
+				else {
+					int sendCount = 1;
+					while (sendCount < 4) {
+						srvrMsg = sendCrcAnswer(s, myInfo, CRC_NOT_OK_RESEND , fileData.fileName);
+						srvrMsg = sendFile(s, myInfo, encryptedData, fileData);
+						if (srvrMsg.code == FILE_RECEIVED)
+						{
+							boost::asio::read(s, boost::asio::buffer(&sAns, sizeof(sAns)));
+							if (sAns.crc == fileData.crc) {
+								srvrMsg = sendCrcAnswer(s, myInfo, CRC_OK, fileData.fileName);
+								std::vector<uint8_t> trashBuffer(srvrMsg.payload_size);
+								boost::asio::read(s, boost::asio::buffer(trashBuffer));
+								break;
+							}
+						}
+						sendCount++;
+
+					}
+					if (sendCount == 4)
+					{
+						srvrMsg = sendCrcAnswer(s, myInfo, CRC_NOT_OK_BAIL, fileData.fileName);
+						std::vector<uint8_t> trashBuffer(srvrMsg.payload_size);
+						boost::asio::read(s, boost::asio::buffer(trashBuffer));
+						std::cout << "fatal:: server couldn't recieve file succesfully after 4 attempts." << std::endl;
+						break;
+					}
+
+				}
+			}
 		}
 
 	}
