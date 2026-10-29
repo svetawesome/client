@@ -2,10 +2,12 @@
   "server": {
     "ip": "127.0.0.1",
     "port": 1234,
-    "client": "SvetaComputer"
+    "client": "SvetaPhilipov 314530411"
   },
   "files": [
-    "c:\\test\\file1.txt",
-    "c:\\test\\file2.pdf"
+    "C:\\test\\file1.txt",
+    "C:\\test\\file2.txt",
+    "C:\\test\\file3.txt",
+    "C:\\test\\sveta photo.jpg"
   ]
 }

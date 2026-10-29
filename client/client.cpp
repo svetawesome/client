@@ -246,17 +246,17 @@ fileDetails getFileDetails(std::string fname) {
 	}
 }
 
-std::vector<char> buildFilePayload(const fileDetails& fD,std::string& encData ) {
+std::vector<char> buildFilePayload(const fileDetails& fD,const std::string& chunkData, uint16_t totPack, uint16_t curPack) {
 	filePayload fp;
-	fp.contentSize = encData.size();
+	fp.contentSize = fD.encFileSize;
 	fp.originFileSize = fD.origFileSize;
-	fp.currentPacket = 1;
-	fp.totalPacket = 1;
+	fp.currentPacket = curPack;
+	fp.totalPacket = totPack;
 	fp.fileName = fD.fileName;
 	std::vector<char> fullPayload;
-	fullPayload.resize(sizeof(fp) + encData.size());
+	fullPayload.resize(sizeof(fp) + chunkData.size());
 	std::memcpy(fullPayload.data(), &fp,sizeof(fp));
-	std::memcpy(fullPayload.data() + sizeof(fp), encData.data(), encData.size());
+	std::memcpy(fullPayload.data() + sizeof(fp), chunkData.data(), chunkData.size());
 	return fullPayload;
 
 }
@@ -271,10 +271,15 @@ void createFileSendHeader(clientMessageHeader& hd,meInfo& mI, uint32_t contentSi
 serverMessageHeader sendFile(tcp::socket& s,meInfo& mI,std::string& encData, const fileDetails& fD)
 {
 	clientMessageHeader hdrMsg1;
-	std::vector<char> fullPayload = buildFilePayload(fD, encData);
-	createFileSendHeader(hdrMsg1, mI , fullPayload.size());
-	boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
-	boost::asio::write(s, boost::asio::buffer(fullPayload));
+	uint16_t totPack = (fD.encFileSize + PACKET_SIZE - 1) / PACKET_SIZE;
+	for (uint16_t curPack = 1; curPack <= totPack; curPack++) {
+		size_t offset = (curPack - 1) * PACKET_SIZE;
+		std::string chunk = encData.substr(offset, PACKET_SIZE);
+		std::vector<char> fullPayload = buildFilePayload(fD, chunk,totPack, curPack);
+		createFileSendHeader(hdrMsg1, mI, fullPayload.size());
+		boost::asio::write(s, boost::asio::buffer(&hdrMsg1, sizeof(hdrMsg1)));
+		boost::asio::write(s, boost::asio::buffer(fullPayload));
+	}
 	serverMessageHeader srvrMsg;
 	boost::asio::read(s, boost::asio::buffer(&srvrMsg, sizeof(srvrMsg)));
 	return srvrMsg;
@@ -351,14 +356,20 @@ int main()
 		}
 		else if (srvrMsg.code != RCVD_PUBKEY_SENT_AES && srvrMsg.code != RECONNECT_APPROVE) {
 			std::cout << "server responded with an error" << std::endl;
+			s.close();
+			return 1;
 		}
 		AESWrapper aes((unsigned char*)aesKey.data(), AESWrapper::DEFAULT_KEYLENGTH);
 		for (const auto& filePath : tInfo1.filesToTransfer) {
 			fileDetails fileData = getFileDetails(filePath);
 			std::string encryptedData = aes.encrypt(fileData.binarFile.data(), fileData.origFileSize);
+			fileData.encFileSize = encryptedData.size();
 			srvrMsg = sendFile(s, myInfo, encryptedData, fileData);
 			std::cout << "[FILE_SEND] sent: " << filePath << std::endl;
-			if (srvrMsg.code == FILE_RECEIVED) {
+			if (srvrMsg.code != FILE_RECEIVED) {
+				std::cerr << "Error: Server failed to acknowledge file send." << std::endl;
+				break;
+			}
 				srvrAnswerForFileSend sAns;
 				boost::asio::read(s, boost::asio::buffer(&sAns, sizeof(sAns)));
 				if (sAns.crc == fileData.crc) {
@@ -394,7 +405,6 @@ int main()
 					}
 
 				}
-			}
 		}
 
 	}

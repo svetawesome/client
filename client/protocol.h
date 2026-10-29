@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <array>
 
+constexpr uint16_t PACKET_SIZE = 1024;
 constexpr uint8_t CLIENT_VERSION = 3;
 /*client request codes*/
 constexpr uint16_t SIGN_REQUEST = 825;

@@ -20,5 +20,7 @@ struct fileDetails {
     std::array<char, 255> fileName;
     uint32_t crc;
     uint32_t origFileSize;
+    uint32_t encFileSize;
     std::vector<char> binarFile;
+    
 };
